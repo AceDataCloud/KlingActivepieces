@@ -8,7 +8,7 @@
 
 在允许安装自定义 Piece 的自托管 Activepieces 实例中，打开 **Platform Admin → Catalogue → Pieces → Install Piece → NPM Registry**，输入 `@acedatacloud/piece-kling` 和版本 `0.1.0`。在流程中搜索 **Kling**。
 
-在 [Ace Data Cloud 应用管理](https://platform.acedata.cloud/console/applications?utm_source=activepieces&utm_medium=referral&utm_campaign=evergreen) 创建对应服务的 Key，保存在 Piece 的连接设置中。
+在 [Ace Data Cloud 应用管理](https://platform.acedata.cloud/console/applications?utm_source=activepieces&utm_medium=referral&utm_campaign=evergreen) 登录，点击**通用应用**卡片上 **API KEY** 旁的复制按钮，将密钥粘贴到 Piece 的连接设置中。应用余额不足时，点击该应用卡片上的**充值**。
 
 ## 使用
 
