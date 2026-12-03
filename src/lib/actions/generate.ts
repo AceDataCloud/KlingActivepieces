@@ -30,6 +30,10 @@ export const generate = createAction({
         prompt,
       },
     });
+    if (response !== null && typeof response === 'object' && !Array.isArray(response) &&
+        ((response as Record<string, unknown>).success === false || (response as Record<string, unknown>).error)) {
+      throw new Error('The task was not accepted. Check request history before submitting again.');
+    }
     const taskId = klingClient.taskIdFromSubmission(response);
     if (!taskId) throw new Error('No task ID was returned. Check request history before submitting again.');
     return { task_id: taskId, status: 'pending', success: false };

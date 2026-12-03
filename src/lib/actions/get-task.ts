@@ -23,7 +23,7 @@ export const getTask = createAction({
     const response = await klingClient.post({
       token: context.auth.secret_text,
       path: '/kling/tasks',
-      body: { id: taskId },
+      body: { action: 'retrieve', id: taskId },
     });
     return klingClient.normalizeTask({ body: response, taskId });
   },
