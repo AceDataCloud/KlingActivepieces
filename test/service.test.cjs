@@ -32,7 +32,7 @@ test('creation sends one asynchronous request then lookup retrieves that exact t
   const result = await piece.actions().get_task.run({ auth, propsValue: { taskId: submission.task_id } });
   assert.equal(calls.length, 2);
   assert.equal(calls[1].url, 'https://api.acedata.cloud/kling/tasks');
-  assert.deepEqual(calls[1].body, { id: submission.task_id });
+  assert.deepEqual(calls[1].body, { action: 'retrieve', id: submission.task_id });
   assert.equal(result.status, 'succeeded');
   assert.deepEqual(result.media_urls, ['https://example.com/asset']);
 });
@@ -51,4 +51,11 @@ test('pending previews are not final, errors stay failed, and mismatched IDs rej
 
 test('an empty prompt is rejected before any request', async () => {
   await assert.rejects(piece.actions().generate_video.run({ auth: { secret_text: 'offline-fixture' }, propsValue: { prompt: ' ' } }), /Enter a prompt/);
+});
+
+
+test('an explicitly rejected submission is not accepted even if it includes a task ID', async (t) => {
+  const send = t.mock.method(transport, 'sendRequest', async () => ({ body: { success: false, error: 'private', task_id: 'uncertain' } }));
+  await assert.rejects(piece.actions().generate_video.run({ auth: { secret_text: 'offline-fixture' }, propsValue: { prompt: 'A lake' } }), /not accepted/);
+  assert.equal(send.mock.callCount(), 1);
 });

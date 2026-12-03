@@ -1,4 +1,3 @@
-import { HttpMethod } from '@activepieces/pieces-common';
 import { httpClient } from '../secure-http';
 
 async function post({
@@ -11,7 +10,7 @@ async function post({
   body: Record<string, unknown>;
 }): Promise<unknown> {
   const response = await httpClient.sendRequest<unknown>({
-    method: HttpMethod.POST,
+    method: 'POST',
     url: `https://api.acedata.cloud${path}`,
     headers: {
       Authorization: `Bearer ${token}`,
@@ -25,31 +24,38 @@ async function post({
 
 function normalizeTask({ body, taskId }: { body: unknown; taskId: string }): TaskResult {
   const envelope = record(body);
-  const recordId = stringValue(envelope.id) || stringValue(envelope.task_id);
-  if (!Object.keys(envelope).length || (recordId && recordId !== taskId)) {
+  const returnedTaskId = stringValue(envelope.id) || stringValue(envelope.task_id);
+  if (!returnedTaskId || !sameTaskId(returnedTaskId, taskId)) {
     throw new Error('No matching task was returned. Check the original task ID.');
   }
   const payload = parsePayload('response' in envelope ? envelope.response : body);
   const values = record(payload);
+  const resultTaskId = stringValue(values.task_id);
+  if (resultTaskId && !sameTaskId(resultTaskId, taskId)) {
+    throw new Error('The response did not match the requested original task.');
+  }
+  const envelopeTrace = stringValue(envelope.trace_id);
+  const resultTrace = stringValue(values.trace_id);
+  if (envelopeTrace && resultTrace && envelopeTrace !== resultTrace) {
+    throw new Error('The response did not match the original task trace.');
+  }
   const states = collectStates(payload);
   const envelopeState = stringValue(envelope.status) || stringValue(envelope.state);
   if (envelopeState) states.push(envelopeState.toLowerCase());
-  const failed = states.some((state) => FAILED_STATES.has(state)) || hasFailure(payload) || envelope.success === false || Boolean(envelope.error);
-  const unfinished = 'finished_at' in envelope && envelope.finished_at === null;
-  const finished =
-    !unfinished &&
-    !failed &&
-    ((states.length > 0 && states.every((state) => COMPLETE_STATES.has(state))) ||
-      Boolean(envelope.finished_at && hasContent(payload)));
-  const traceId = stringValue(values.trace_id) || stringValue(envelope.trace_id);
-
+  const failed = states.some((state) => FAILED_STATES.has(state)) || hasFailure(payload) ||
+    envelope.success === false || Boolean(envelope.error);
+  const hasFinish = envelope.finished_at !== undefined && envelope.finished_at !== null && envelope.finished_at !== '';
+  const completeStates = states.length === 0 || states.every((state) => COMPLETE_STATES.has(state));
+  const media = collectMediaUrls(payload);
+  const finished = hasFinish && !failed && completeStates && media.length > 0;
+  const noFinalMedia = hasFinish && !failed && completeStates && media.length === 0;
   return {
     task_id: taskId,
-    status: failed && !unfinished ? 'failed' : finished ? 'succeeded' : 'pending',
+    status: failed || noFinalMedia ? 'failed' : finished ? 'succeeded' : 'pending',
     success: finished,
-    trace_id: traceId,
-    media_urls: finished ? collectMediaUrls(payload) : [],
-    result: sanitize(payload),
+    trace_id: resultTrace || envelopeTrace,
+    media_urls: finished ? media : [],
+    result: finished ? sanitize(payload) : failed ? sanitizeFailure(payload) : {},
   };
 }
 
@@ -78,6 +84,11 @@ function record(value: unknown): Record<string, unknown> {
 
 function stringValue(value: unknown): string {
   return typeof value === 'string' ? value : '';
+}
+
+function sameTaskId(a: string, b: string): boolean {
+  const uuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
+  return uuid.test(a) && uuid.test(b) ? a.toLowerCase() === b.toLowerCase() : a === b;
 }
 
 function collectStates(value: unknown): string[] {
@@ -127,10 +138,6 @@ function collectMediaUrls(value: unknown): string[] {
   return [...new Set(urls)];
 }
 
-function hasContent(value: unknown): boolean {
-  return Array.isArray(value) ? value.length > 0 : Object.keys(record(value)).length > 0;
-}
-
 function sanitize(value: unknown): unknown {
   if (Array.isArray(value)) {
     return value.map(sanitize);
@@ -143,6 +150,15 @@ function sanitize(value: unknown): unknown {
       .filter(([key]) => !SENSITIVE_KEYS.has(key.toLowerCase()) && !SENSITIVE_KEY_PATTERN.test(key))
       .map(([key, child]) => [key, key === 'error' ? 'Task failed; inspect its task or trace ID.' : sanitize(child)]),
   );
+}
+
+function sanitizeFailure(value: unknown): Record<string, unknown> {
+  const item = record(value);
+  return {
+    ...(item.success === false ? { success: false } : {}),
+    ...(stringValue(item.task_id) ? { task_id: stringValue(item.task_id) } : {}),
+    ...(item.error ? { error: 'Task failed; inspect its task or trace ID.' } : {}),
+  };
 }
 
 export const klingClient = { post, normalizeTask, taskIdFromSubmission };

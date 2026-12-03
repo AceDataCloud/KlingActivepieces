@@ -1,0 +1,391 @@
+{
+  "logoSha256": "f9c278baf15b5abb00d28c30cbf03d5ff4474798e49778b6ce2ee31bce92fe0f",
+  "cases": [
+    {
+      "name": "submit_once",
+      "action": "generate_video",
+      "input": {
+        "prompt": "A quiet lake"
+      },
+      "route": "/kling/videos",
+      "request": {
+        "action": "text2video",
+        "model": "kling-v3-turbo",
+        "mode": "std",
+        "duration": 5,
+        "aspect_ratio": "16:9",
+        "async": true,
+        "prompt": "A quiet lake"
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "task_id": "kling-fixture-original"
+        }
+      },
+      "expected": {
+        "task_id": "kling-fixture-original",
+        "status": "pending",
+        "success": false
+      },
+      "error": null
+    },
+    {
+      "name": "pending_original",
+      "action": "get_task",
+      "input": {
+        "taskId": "kling-fixture-original"
+      },
+      "route": "/kling/tasks",
+      "request": {
+        "action": "retrieve",
+        "id": "kling-fixture-original"
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "id": "kling-fixture-original",
+          "trace_id": "fixture-trace",
+          "finished_at": null,
+          "response": {
+            "success": true,
+            "task_id": "kling-fixture-original",
+            "data": [
+              {
+                "video_url": "https://example.test/preview.mp4"
+              }
+            ]
+          }
+        }
+      },
+      "expected": {
+        "task_id": "kling-fixture-original",
+        "status": "pending",
+        "success": false,
+        "trace_id": "fixture-trace",
+        "media_urls": [],
+        "result": {}
+      },
+      "error": null
+    },
+    {
+      "name": "succeeded_original",
+      "action": "get_task",
+      "input": {
+        "taskId": "kling-fixture-original"
+      },
+      "route": "/kling/tasks",
+      "request": {
+        "action": "retrieve",
+        "id": "kling-fixture-original"
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "id": "kling-fixture-original",
+          "trace_id": "fixture-trace",
+          "finished_at": 12345,
+          "response": "{\"success\": true, \"task_id\": \"kling-fixture-original\", \"trace_id\": \"fixture-trace\", \"data\": [{\"video_url\": \"https://example.test/final.mp4\"}]}"
+        }
+      },
+      "expected": {
+        "task_id": "kling-fixture-original",
+        "status": "succeeded",
+        "success": true,
+        "trace_id": "fixture-trace",
+        "media_urls": [
+          "https://example.test/final.mp4"
+        ],
+        "result": {
+          "success": true,
+          "task_id": "kling-fixture-original",
+          "trace_id": "fixture-trace",
+          "data": [
+            {
+              "video_url": "https://example.test/final.mp4"
+            }
+          ]
+        }
+      },
+      "error": null
+    },
+    {
+      "name": "missing_finish_time",
+      "action": "get_task",
+      "input": {
+        "taskId": "kling-no-finish"
+      },
+      "route": "/kling/tasks",
+      "request": {
+        "action": "retrieve",
+        "id": "kling-no-finish"
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "id": "kling-no-finish",
+          "response": {
+            "status": "succeeded",
+            "video_url": "https://example.test/preview.mp4"
+          }
+        }
+      },
+      "expected": {
+        "task_id": "kling-no-finish",
+        "status": "pending",
+        "success": false,
+        "trace_id": "",
+        "media_urls": [],
+        "result": {}
+      },
+      "error": null
+    },
+    {
+      "name": "finished_without_media",
+      "action": "get_task",
+      "input": {
+        "taskId": "kling-no-media"
+      },
+      "route": "/kling/tasks",
+      "request": {
+        "action": "retrieve",
+        "id": "kling-no-media"
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "id": "kling-no-media",
+          "finished_at": 12345,
+          "response": {
+            "success": true,
+            "data": []
+          }
+        }
+      },
+      "expected": {
+        "task_id": "kling-no-media",
+        "status": "failed",
+        "success": false,
+        "trace_id": "",
+        "media_urls": [],
+        "result": {}
+      },
+      "error": null
+    },
+    {
+      "name": "failed_task",
+      "action": "get_task",
+      "input": {
+        "taskId": "kling-failed"
+      },
+      "route": "/kling/tasks",
+      "request": {
+        "action": "retrieve",
+        "id": "kling-failed"
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "id": "kling-failed",
+          "finished_at": 12345,
+          "response": {
+            "success": false,
+            "task_id": "kling-failed",
+            "error": {
+              "message": "fixture private"
+            },
+            "video_url": "https://example.test/preview.mp4"
+          }
+        }
+      },
+      "expected": {
+        "task_id": "kling-failed",
+        "status": "failed",
+        "success": false,
+        "trace_id": "",
+        "media_urls": [],
+        "result": {
+          "success": false,
+          "task_id": "kling-failed",
+          "error": "Task failed; inspect its task or trace ID."
+        }
+      },
+      "error": null
+    },
+    {
+      "name": "mismatched_task",
+      "action": "get_task",
+      "input": {
+        "taskId": "kling-exact"
+      },
+      "route": "/kling/tasks",
+      "request": {
+        "action": "retrieve",
+        "id": "kling-exact"
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "id": "kling-wrong",
+          "finished_at": 12345,
+          "response": {
+            "success": true,
+            "task_id": "kling-fixture-original",
+            "trace_id": "fixture-trace",
+            "data": [
+              {
+                "video_url": "https://example.test/final.mp4"
+              }
+            ]
+          }
+        }
+      },
+      "expected": null,
+      "error": "matching task"
+    },
+    {
+      "name": "mismatched_response",
+      "action": "get_task",
+      "input": {
+        "taskId": "kling-exact2"
+      },
+      "route": "/kling/tasks",
+      "request": {
+        "action": "retrieve",
+        "id": "kling-exact2"
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "id": "kling-exact2",
+          "finished_at": 12345,
+          "response": {
+            "success": true,
+            "task_id": "kling-wrong",
+            "video_url": "https://example.test/final.mp4"
+          }
+        }
+      },
+      "expected": null,
+      "error": "original task"
+    },
+    {
+      "name": "mismatched_trace",
+      "action": "get_task",
+      "input": {
+        "taskId": "kling-exact3"
+      },
+      "route": "/kling/tasks",
+      "request": {
+        "action": "retrieve",
+        "id": "kling-exact3"
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "id": "kling-exact3",
+          "finished_at": 12345,
+          "trace_id": "one",
+          "response": {
+            "success": true,
+            "task_id": "kling-exact3",
+            "trace_id": "two",
+            "video_url": "https://example.test/final.mp4"
+          }
+        }
+      },
+      "expected": null,
+      "error": "task trace"
+    },
+    {
+      "name": "rate_limit_once",
+      "action": "generate_video",
+      "input": {
+        "prompt": "Rate limit fixture"
+      },
+      "route": "/kling/videos",
+      "request": {
+        "action": "text2video",
+        "model": "kling-v3-turbo",
+        "mode": "std",
+        "duration": 5,
+        "aspect_ratio": "16:9",
+        "async": true,
+        "prompt": "Rate limit fixture"
+      },
+      "response": {
+        "status": 429,
+        "body": {
+          "error": "fixture private"
+        }
+      },
+      "expected": null,
+      "error": "HTTP 429"
+    },
+    {
+      "name": "missing_task_id",
+      "action": "generate_video",
+      "input": {
+        "prompt": "Missing task fixture"
+      },
+      "route": "/kling/videos",
+      "request": {
+        "action": "text2video",
+        "model": "kling-v3-turbo",
+        "mode": "std",
+        "duration": 5,
+        "aspect_ratio": "16:9",
+        "async": true,
+        "prompt": "Missing task fixture"
+      },
+      "response": {
+        "status": 200,
+        "body": {}
+      },
+      "expected": null,
+      "error": "request history"
+    },
+    {
+      "name": "rejected_submission",
+      "action": "generate_video",
+      "input": {
+        "prompt": "Rejected fixture"
+      },
+      "route": "/kling/videos",
+      "request": {
+        "action": "text2video",
+        "model": "kling-v3-turbo",
+        "mode": "std",
+        "duration": 5,
+        "aspect_ratio": "16:9",
+        "async": true,
+        "prompt": "Rejected fixture"
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "success": false,
+          "error": "fixture private",
+          "task_id": "uncertain"
+        }
+      },
+      "expected": null,
+      "error": "not accepted"
+    },
+    {
+      "name": "empty_input",
+      "action": "generate_video",
+      "input": {
+        "prompt": " "
+      },
+      "route": "/kling/videos",
+      "request": null,
+      "response": {
+        "status": 200,
+        "body": null
+      },
+      "expected": null,
+      "error": "Enter a prompt"
+    }
+  ]
+}
